@@ -1,0 +1,35 @@
+/* Tailwind CDN provides preflight — minimal overrides only */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+
+@keyframes blink     { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes fade-in   { from { opacity: 0; transform: translateY(4px);  } to { opacity: 1; transform: translateY(0); } }
+@keyframes slide-up  { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slide-down{ from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes scale-in  { from { opacity: 0; transform: scale(0.95);      } to { opacity: 1; transform: scale(1);    } }
+@keyframes shake {
+  0%, 100% { transform: translateX(0);    }
+  15%      { transform: translateX(-5px); }
+  30%      { transform: translateX( 5px); }
+  45%      { transform: translateX(-4px); }
+  60%      { transform: translateX( 4px); }
+  75%      { transform: translateX(-2px); }
+  90%      { transform: translateX( 2px); }
+}
+@keyframes toast-in  { from { opacity: 0; transform: translateY(8px)  scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1);    } }
+@keyframes toast-out { from { opacity: 1; transform: translateY(0)     scale(1);    } to { opacity: 0; transform: translateY(6px) scale(0.97); } }
+
+.animate-fade-in   { animation: fade-in    0.25s ease-out both; }
+.animate-slide-up  { animation: slide-up   0.30s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-slide-down{ animation: slide-down 0.20s ease-out both; }
+.animate-scale-in  { animation: scale-in   0.20s ease-out both; }
+.animate-shake     { animation: shake      0.45s ease-out both; }
+.animate-toast-in  { animation: toast-in   0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-toast-out { animation: toast-out  0.20s ease-in both; }
+
+/* Staggered entry delays (use alongside animate-fade-in / animate-slide-up) */
+.stagger-1 { animation-delay:  60ms; }
+.stagger-2 { animation-delay: 120ms; }
+.stagger-3 { animation-delay: 180ms; }
+.stagger-4 { animation-delay: 240ms; }
+.stagger-5 { animation-delay: 300ms; }
