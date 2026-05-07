@@ -13,12 +13,16 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'on',
+    // Enregistre la vidéo de chaque test (format webm → converti en mp4 par scripts/make-demo.sh)
     video: {
       mode: 'on',
-      size: { width: 1280, height: 800 },
+      size: { width: 1440, height: 900 },
     },
-    colorScheme: 'dark',
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 1440, height: 900 },
+    // Ralentit les interactions pour que la vidéo soit lisible en démo
+    launchOptions: {
+      slowMo: 60,
+    },
   },
   projects: [
     {
@@ -26,15 +30,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  // Démarre le serveur de dev automatiquement pendant les tests
+  // Démarre le serveur de dev automatiquement ; le proxy Vite transmet /api → localhost:3000
   webServer: {
     command: 'pnpm run dev',
     url: 'http://localhost:5173',
     reuseExistingServer: true,
     timeout: 30_000,
-    env: {
-      // Le backend tourne sur localhost:3000 en dev — le proxy Vite le transmet
-      VITE_API_BASE: 'http://localhost:3000',
-    },
   },
 });

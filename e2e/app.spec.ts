@@ -1,146 +1,310 @@
-import { test, expect } from '@playwright/test';
+/**
+ * e2e – LinkedIn Post Generator
+ * Conforme au cahier des charges Impalia.
+ *
+ * Ordre des tests pensé comme un scénario de démo vidéo :
+ *   1. Chargement en dark mode (comportement par défaut)
+ *   2. Bascule langue FR → EN → FR
+ *   3. Bascule dark ↔ light
+ *   4. Validation inline : soumission vide
+ *   5. Validation inline : ton personnalisé requis
+ *   6. Génération complète (happy path) avec streaming visible
+ *   7. Bouton copier – post LinkedIn
+ *   8. Bouton copier – note d'intention
+ *   9. Nouveau post (reset)
+ *  10. Raccourci Ctrl+Entrée
+ */
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+import { test, expect, type Page } from '@playwright/test';
 
-/** Attends que le backend soit disponible ; skip le test sinon (CI sans backend). */
-async function waitForBackend(page: import('@playwright/test').Page): Promise<boolean> {
-  try {
-    const res = await page.request.get('http://localhost:3000/api/v1/health', { timeout: 3_000 });
-    return res.ok();
-  } catch {
-    return false;
-  }
+// ─── Données de démo réalistes ──────────────────────────────────────────────
+
+const COMPANY = `TechFlow est une PME française spécialisée dans la transformation numérique des PME industrielles. Fondée en 2018 par des ingénieurs issus du secteur manufacturier, elle accompagne ses clients avec une approche pragmatique centrée sur la valeur ajoutée immédiate. Ses solutions couvrent la digitalisation des processus de production, l'intégration ERP/MES et la mise en place d'outils de pilotage en temps réel. TechFlow compte 45 collaborateurs et sert plus de 80 clients en France et en Belgique.`;
+
+const BRIEF = `Annonce de recrutement : nous cherchons un ingénieur DevOps senior pour renforcer notre équipe infrastructure cloud. Poste en CDI, télétravail partiel possible, basé à Lyon.`;
+
+const BRIEF_2 = `Retour d'expérience client : Metalux, fabricant de pièces aéronautiques, a réduit ses délais de production de 30 % grâce à notre solution de pilotage en temps réel.`;
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/** Pause visible (pour que la vidéo soit lisible). */
+const pause = (ms = 800) => new Promise((r) => setTimeout(r, ms));
+
+/** Tape un texte caractère par caractère avec délai pour l'effet démo. */
+async function typeSlowly(page: Page, selector: string, text: string) {
+  const el = page.locator(selector);
+  await el.click();
+  await el.fill('');
+  await el.pressSequentially(text, { delay: 18 });
 }
 
-// ─── Suite principale ──────────────────────────────────────────────────────────
+// ─── Suite ────────────────────────────────────────────────────────────────────
 
-test.describe('LinkedIn Post Generator – demo e2e', () => {
+test.describe('Générateur de post LinkedIn – démo complète', () => {
 
-  test.beforeEach(async ({ page }) => {
-    // Toujours démarrer en dark mode (localStorage vide → défaut dark)
+  // ── 1. Chargement initial : dark mode par défaut ──────────────────────────
+
+  test('1 · chargement en dark mode par défaut', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('html')).not.toHaveClass(/light/);
-  });
+    await page.waitForLoadState('networkidle');
 
-  // ── 1. Chargement initial ────────────────────────────────────────────────────
-
-  test('affiche le titre et le formulaire en dark mode', async ({ page }) => {
-    // Le wrapper racine doit avoir la classe "dark"
-    await expect(page.locator('div.dark')).toBeVisible();
-
-    // Le titre H1 est présent
+    // L'en-tête est visible
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    // Les champs obligatoires sont présents
-    await expect(page.locator('#companyDesc')).toBeVisible();
-    await expect(page.locator('#brief')).toBeVisible();
-
-    // Le bouton de soumission est présent
-    await expect(page.getByRole('button', { name: /générer|generate/i })).toBeVisible();
-  });
-
-  // ── 2. Toggle dark / light ───────────────────────────────────────────────────
-
-  test('bascule entre dark et light mode', async ({ page }) => {
-    const root = page.locator('div.dark, div:not(.dark)').first();
-
-    // État initial : dark
+    // Le wrapper racine porte la classe "dark" dès le premier rendu
     await expect(page.locator('div.dark')).toBeVisible();
 
-    // Clique sur le bouton de bascule (aria-label contient "clair" ou "light")
-    const toggleBtn = page.getByRole('button', { name: /clair|light/i });
-    await toggleBtn.click();
+    // Les 4 champs principaux du cahier des charges sont présents
+    await expect(page.locator('#companyDesc')).toBeVisible(); // description d'entreprise
+    await expect(page.locator('#brief')).toBeVisible();       // brief
+    // Sélecteur de ton : au moins un radio "Professionnel"
+    await expect(page.locator('input[type="radio"][value="professional"]')).toBeAttached();
+    // Bouton de génération
+    await expect(page.getByRole('button', { name: /générer/i })).toBeVisible();
 
-    // Doit passer en light
-    await expect(page.locator('div.dark')).toHaveCount(0);
+    // Panneau résultat : placeholder idle visible
+    await expect(page.getByText(/votre post apparaîtra ici/i)).toBeVisible();
 
-    // Re-clique pour revenir en dark
-    await page.getByRole('button', { name: /sombre|dark/i }).click();
-    await expect(page.locator('div.dark')).toBeVisible();
-
-    void root; // utilisé pour éviter le warning lint
+    await pause(1200);
   });
 
-  // ── 3. Validation inline ─────────────────────────────────────────────────────
+  // ── 2. Bascule de langue FR → EN → FR ────────────────────────────────────
 
-  test('affiche les erreurs de validation si soumission vide', async ({ page }) => {
-    // Soumet le formulaire vide
-    await page.getByRole('button', { name: /générer|generate/i }).click();
+  test('2 · bascule de langue FR ↔ EN', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
 
-    // Au moins un message d'erreur doit apparaître
-    const errors = page.locator('[role="alert"]');
-    await expect(errors.first()).toBeVisible();
-  });
+    // Vérifie l'état initial français
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/générateur/i);
+    await pause(600);
 
-  // ── 4. Changement de langue ───────────────────────────────────────────────────
-
-  test('bascule la langue FR → EN', async ({ page }) => {
-    // Clique sur le bouton EN
+    // Passe en anglais
     await page.getByRole('button', { name: 'EN' }).click();
-
-    // Le titre doit changer
+    await pause(800);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/linkedin post generator/i);
+    await expect(page.getByRole('button', { name: /generate/i })).toBeVisible();
 
-    // Repasse en FR
+    // Repasse en français
     await page.getByRole('button', { name: 'FR' }).click();
+    await pause(600);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/générateur/i);
   });
 
-  // ── 5. Compteurs de caractères ────────────────────────────────────────────────
+  // ── 3. Bascule dark ↔ light ───────────────────────────────────────────────
 
-  test('met à jour le compteur de caractères de la description', async ({ page }) => {
-    const textarea = page.locator('#companyDesc');
-    const sampleText = 'Test description entreprise';
+  test('3 · bascule dark / light mode', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
 
-    await textarea.fill(sampleText);
+    // Départ en dark
+    await expect(page.locator('div.dark')).toBeVisible();
+    await pause(700);
 
-    // Le compteur doit afficher la bonne longueur
-    const counter = page.locator('span.tabular-nums').first();
-    await expect(counter).toContainText(String(sampleText.length));
+    // Passe en light
+    const toggleBtn = page.getByRole('button', { name: /clair/i });
+    await toggleBtn.click();
+    await pause(800);
+    await expect(page.locator('div.dark')).toHaveCount(0);
+
+    // Revient en dark
+    await page.getByRole('button', { name: /sombre/i }).click();
+    await pause(700);
+    await expect(page.locator('div.dark')).toBeVisible();
   });
 
-  // ── 6. Génération complète (requiert backend) ────────────────────────────────
+  // ── 4. Validation : soumission avec champs vides ──────────────────────────
 
-  test('génère un post LinkedIn complet', async ({ page }) => {
-    const backendUp = await waitForBackend(page);
-    if (!backendUp) {
-      test.skip();
-      return;
-    }
+  test('4 · validation — soumission vide affiche les erreurs', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await pause(500);
 
-    // Remplit le formulaire
-    await page.locator('#companyDesc').fill(
-      'TechFlow est une PME française spécialisée dans la transformation numérique des PME industrielles. ' +
-      'Fondée en 2018, elle accompagne ses clients avec une approche pragmatique, centrée sur la valeur ajoutée immédiate.'
-    );
+    // Clique directement sur Générer sans rien remplir
+    await page.getByRole('button', { name: /générer/i }).click();
+    await pause(600);
 
-    await page.locator('#brief').fill(
-      'Annonce de recrutement : nous cherchons un ingénieur DevOps senior pour renforcer notre équipe infrastructure.'
-    );
+    // Des erreurs « Ce champ est obligatoire » doivent apparaître
+    const errors = page.locator('[role="alert"]');
+    await expect(errors.first()).toBeVisible();
+    await expect(errors.first()).toContainText(/obligatoire/i);
 
-    // Sélectionne le ton "Professionnel"
-    await page.getByRole('radio', { name: /professionnel|professional/i }).click();
-
-    // Soumet le formulaire
-    await page.getByRole('button', { name: /générer|generate/i }).click();
-
-    // Attend la fin de la génération (le bouton "Copier" ou le résultat doit apparaître)
-    await expect(
-      page.getByRole('button', { name: /copier|copy/i }).first()
-    ).toBeVisible({ timeout: 60_000 });
-
-    // Le résultat contient du texte
-    const postOutput = page.locator('[data-testid="post-output"], pre, .prose').first();
-    await expect(postOutput).not.toBeEmpty();
+    // Le bouton doit avoir animé (shake) mais rester actif
+    await expect(page.getByRole('button', { name: /générer/i })).toBeVisible();
+    await pause(800);
   });
 
-  // ── 7. Raccourci clavier Ctrl+Entrée ────────────────────────────────────────
+  // ── 5. Validation : ton personnalisé requis ───────────────────────────────
 
-  test('déclenche la validation avec Ctrl+Entrée (formulaire vide)', async ({ page }) => {
-    await page.locator('form').focus();
+  test('5 · validation — ton personnalisé vide affiche une erreur', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+
+    // Remplit les champs requis
+    await typeSlowly(page, '#companyDesc', COMPANY);
+    await typeSlowly(page, '#brief', BRIEF);
+    await pause(400);
+
+    // Sélectionne "Personnalisé"
+    await page.locator('input[type="radio"][value="custom"]').click();
+    await pause(500);
+    // Le champ de saisie libre apparaît
+    await expect(page.locator('#customTone')).toBeVisible();
+
+    // Soumet sans remplir le ton
+    await page.getByRole('button', { name: /générer/i }).click();
+    await pause(600);
+
+    await expect(page.locator('[role="alert"]').first()).toContainText(/ton/i);
+    await pause(800);
+  });
+
+  // ── 6. Happy path : génération complète ──────────────────────────────────
+  // (Ce test produit la vidéo de démo principale)
+
+  test('6 · génération complète — happy path', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await pause(1000);
+
+    // ── Étape 1 : description d'entreprise ──
+    await page.locator('#companyDesc').click();
+    await pause(300);
+    await typeSlowly(page, '#companyDesc', COMPANY);
+    await pause(700);
+
+    // ── Étape 2 : brief ──
+    await page.locator('#brief').click();
+    await pause(300);
+    await typeSlowly(page, '#brief', BRIEF);
+    await pause(700);
+
+    // ── Étape 3 : sélection du ton ──
+    // Met en avant le sélecteur de ton en cliquant sur "Inspirant"
+    await page.locator('input[type="radio"][value="inspiring"]').click();
+    await pause(600);
+    // Puis revient sur "Professionnel" pour la démo
+    await page.locator('input[type="radio"][value="professional"]').click();
+    await pause(800);
+
+    // ── Étape 4 : génération ──
+    await page.getByRole('button', { name: /générer/i }).click();
+
+    // Attend que le spinner apparaisse
+    await expect(page.locator('[role="status"]').filter({ hasText: /génération/i })).toBeVisible({
+      timeout: 5_000,
+    });
+    await pause(400);
+
+    // Attend la fin du streaming (le bouton Copier devient actif)
+    const copyPostBtn = page.getByRole('button', { name: /copier/i }).first();
+    await expect(copyPostBtn).toBeEnabled({ timeout: 60_000 });
+    await pause(1000);
+
+    // ── Vérifications conformes au cahier des charges ──
+
+    // Le post LinkedIn est affiché (région aria "Post LinkedIn généré")
+    const postRegion = page.getByRole('region', { name: /post linkedin généré/i });
+    await expect(postRegion).not.toBeEmpty();
+
+    // Le post fait ≤ 1 300 caractères (exigence cahier des charges)
+    const postText = await postRegion.innerText();
+    expect(postText.length).toBeLessThanOrEqual(1300);
+
+    // La note d'intention est affichée
+    const noteRegion = page.getByRole('region', { name: /note d'intention|note éditoriale/i });
+    await expect(noteRegion).not.toBeEmpty();
+
+    await pause(1200);
+  });
+
+  // ── 7. Copier le post LinkedIn ────────────────────────────────────────────
+
+  test('7 · copier le post LinkedIn', async ({ page }) => {
+    // Génération préalable
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await page.locator('#companyDesc').fill(COMPANY);
+    await page.locator('#brief').fill(BRIEF);
+    await page.getByRole('button', { name: /générer/i }).click();
+
+    const copyBtn = page.getByRole('button', { name: /copier/i }).first();
+    await expect(copyBtn).toBeEnabled({ timeout: 60_000 });
+    await pause(600);
+
+    // Clique sur copier
+    await copyBtn.click();
+    await pause(500);
+
+    // Le bouton passe en état "Copié !"
+    await expect(copyBtn).toContainText(/copié/i);
+
+    // Le toast de confirmation apparaît
+    await expect(page.locator('[role="status"][aria-live="assertive"]')).toBeVisible();
+    await pause(1000);
+  });
+
+  // ── 8. Copier la note d'intention ─────────────────────────────────────────
+
+  test('8 · copier la note d\'intention', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await page.locator('#companyDesc').fill(COMPANY);
+    await page.locator('#brief').fill(BRIEF_2);
+    await page.locator('input[type="radio"][value="casual"]').click();
+    await page.getByRole('button', { name: /générer/i }).click();
+
+    // Attend le 2e bouton copier (celui de la note)
+    const copyBtns = page.getByRole('button', { name: /copier/i });
+    await expect(copyBtns.nth(1)).toBeEnabled({ timeout: 60_000 });
+    await pause(600);
+
+    await copyBtns.nth(1).click();
+    await pause(500);
+    await expect(copyBtns.nth(1)).toContainText(/copié/i);
+    await pause(1000);
+  });
+
+  // ── 9. Réinitialisation (nouveau post) ───────────────────────────────────
+
+  test('9 · reset — nouveau post', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await page.locator('#companyDesc').fill(COMPANY);
+    await page.locator('#brief').fill(BRIEF);
+    await page.getByRole('button', { name: /générer/i }).click();
+
+    await expect(page.getByRole('button', { name: /copier/i }).first()).toBeEnabled({
+      timeout: 60_000,
+    });
+    await pause(700);
+
+    // Clique sur "Nouveau post" / reset
+    await page.getByRole('button', { name: /réessayer|nouveau|reset/i }).click();
+    await pause(600);
+
+    // Le placeholder idle doit réapparaître
+    await expect(page.getByText(/votre post apparaîtra ici/i)).toBeVisible();
+    // Les champs sont de nouveau actifs et remplis (pas vidés au reset)
+    await expect(page.locator('#companyDesc')).toBeEnabled();
+    await pause(800);
+  });
+
+  // ── 10. Raccourci clavier Ctrl+Entrée ─────────────────────────────────────
+
+  test('10 · raccourci Ctrl+Entrée déclenche la validation', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await pause(500);
+
+    // Clique dans le formulaire pour le focaliser
+    await page.locator('#companyDesc').click();
+    await pause(300);
+
+    // Ctrl+Entrée sur formulaire vide → erreurs de validation
     await page.keyboard.press('Control+Enter');
+    await pause(600);
 
-    // Des erreurs de validation doivent s'afficher
     await expect(page.locator('[role="alert"]').first()).toBeVisible();
+    await pause(800);
   });
 });

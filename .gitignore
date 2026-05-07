@@ -6,7 +6,6 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-scripts
 Makefile
 Makefile.txt
 
@@ -18,6 +17,7 @@ dist-ssr
 # Playwright
 playwright-report/
 test-results/
+demo.mp4
 
 # Editor directories and files
 .vscode/*
