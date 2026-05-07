@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test:e2e": "xvfb-run -a -s \"-screen 0 1920x1080x24\" playwright test",
     "test:e2e:report": "playwright show-report",
-    "demo:video": "bash scripts/make-demo.sh"
+    "demo:video": "bash scripts/make-demo.sh",
+    "docs:pdf": "node scripts/generate-pdf.mjs"
   },
   "dependencies": {
     "react": "^19.2.5",
