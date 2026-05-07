@@ -174,47 +174,52 @@ test.describe('Générateur de post LinkedIn – démo complète', () => {
 
     await page.goto('/');
     await page.waitForLoadState('networkidle');
-    await pause(1000);
+    await pause(1200);
 
-    // ── Étape 1 : description d'entreprise (fill() car texte long)
+    // ── Étape 1 : description d'entreprise
     await page.locator('#companyDesc').click();
-    await pause(200);
+    await pause(300);
     await page.locator('#companyDesc').fill(COMPANY);
-    await pause(800);
+    // Scroll + highlight pour montrer le contenu saisi
+    await page.locator('#companyDesc').evaluate((el) => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    await pause(1200);
 
-    // ── Étape 2 : brief (typeSlowly pour l'effet démo — texte court)
+    // ── Étape 2 : brief (typeSlowly pour l'effet démo)
     await page.locator('#brief').click();
     await pause(300);
     await typeSlowly(page, '#brief', BRIEF);
-    await pause(800);
+    await pause(1000);
 
     // ── Étape 3 : exploration du sélecteur de ton
     await clickToneLabel(page, 'inspiring');
-    await pause(600);
+    await pause(700);
     await clickToneLabel(page, 'professional');
-    await pause(800);
-
-    // ── Étape 4 : génération
-    await page.getByRole('button', { name: /générer/i }).click();
-
-    // Attend la fin du streaming (le résultat peut arriver rapidement depuis le cache)
-    const copyPostBtn = page.getByRole('button', { name: /copier/i }).first();
-    await expect(copyPostBtn).toBeEnabled({ timeout: 90_000 });
     await pause(1000);
 
-    // ── Vérifications cahier des charges ──
+    // ── Étape 4 : clic sur Générer
+    await page.getByRole('button', { name: /générer/i }).click();
+    await pause(600);
 
-    // Région "Post LinkedIn généré" non vide
+    // ── Étape 5 : attente fin du streaming
+    const copyPostBtn = page.getByTestId('copy-post');
+    await expect(copyPostBtn).toBeEnabled({ timeout: 90_000 });
+    await pause(800);
+
+    // ── Étape 6 : scroll vers le post généré — le spectateur voit le résultat
     const postRegion = page.getByRole('region', { name: /post linkedin généré/i });
     await expect(postRegion).not.toBeEmpty();
+    await postRegion.evaluate((el) => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    await pause(3000); // lecture du post
 
-    // Le post fait ≤ 1 300 caractères (exigence cahier des charges)
-    const postText = await postRegion.innerText();
-    expect(postText.trim().length).toBeLessThanOrEqual(1300);
-
-    // La note d'intention est affichée
+    // ── Étape 7 : scroll vers la note d'intention
     const noteRegion = page.getByRole('region', { name: /note d.intention|note éditoriale/i });
     await expect(noteRegion).not.toBeEmpty();
+    await noteRegion.evaluate((el) => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    await pause(3000); // lecture de la note
+
+    // ── Vérifications cahier des charges ──
+    const postText = await postRegion.innerText();
+    expect(postText.trim().length).toBeLessThanOrEqual(1300);
 
     await pause(1500);
   });
