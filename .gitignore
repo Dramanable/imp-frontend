@@ -6,11 +6,18 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+scripts
+Makefile
+Makefile.txt
 
 node_modules
 dist
 dist-ssr
 *.local
+
+# Playwright
+playwright-report/
+test-results/
 
 # Editor directories and files
 .vscode/*
