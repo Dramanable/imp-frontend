@@ -13,15 +13,19 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'on',
+    permissions: ['clipboard-read', 'clipboard-write'],
     // Enregistre la vidéo de chaque test (format webm → converti en mp4 par scripts/make-demo.sh)
     video: {
       mode: 'on',
       size: { width: 1440, height: 900 },
     },
     viewport: { width: 1440, height: 900 },
+    // Mode headed (via xvfb-run) pour que l'API clipboard fonctionne correctement
+    headless: false,
     // Ralentit les interactions pour que la vidéo soit lisible en démo
     launchOptions: {
       slowMo: 60,
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
     },
   },
   projects: [

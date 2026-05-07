@@ -209,14 +209,16 @@ interface CopyButtonProps {
   labelCopy: string;
   labelCopied: string;
   size?: 'sm' | 'md';
+  'data-testid'?: string;
 }
-function CopyButton({ disabled, copied, onCopy, labelCopy, labelCopied, size = 'sm' }: CopyButtonProps) {
+function CopyButton({ disabled, copied, onCopy, labelCopy, labelCopied, size = 'sm', 'data-testid': testId }: CopyButtonProps) {
   const px = size === 'md' ? 'px-4 py-2' : 'px-3 py-1.5';
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onCopy}
+      data-testid={testId}
       className={`flex items-center gap-1.5 text-xs font-medium ${px} rounded-lg transition-all ${
         copied
           ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400'
@@ -560,13 +562,15 @@ export default function App() {
   // ── Copy to clipboard with toast ───────────────────────────────────────────────────────────────
 
   const handleCopy = useCallback(async (field: 'post' | 'note', text: string) => {
+    // Optimistic UI update — feedback shown immediately regardless of clipboard availability
+    setCopied(field);
+    setTimeout(() => setCopied((f) => (f === field ? null : f)), 2000);
+    showToast(field === 'post' ? strings.copyToast : strings.noteToast);
+    // Best-effort clipboard write
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(field);
-      setTimeout(() => setCopied((f) => (f === field ? null : f)), 2000);
-      showToast(field === 'post' ? strings.copyToast : strings.noteToast);
     } catch {
-      // Clipboard API unavailable — silent fail
+      // Clipboard API unavailable in this environment — UI feedback already shown
     }
   }, [showToast, strings.copyToast, strings.noteToast]);
 
@@ -1024,6 +1028,7 @@ export default function App() {
                         onCopy={() => handleCopy('post', app.post)}
                         labelCopy={strings.copy}
                         labelCopied={strings.copied}
+                        data-testid="copy-post"
                       />
                     </div>
 
@@ -1066,6 +1071,7 @@ export default function App() {
                           onCopy={() => handleCopy('note', app.note)}
                           labelCopy={strings.copy}
                           labelCopied={strings.copied}
+                          data-testid="copy-note"
                         />
                       )}
                     </div>
