@@ -196,32 +196,32 @@ test.describe('Générateur de post LinkedIn – démo complète', () => {
     await clickToneLabel(page, 'professional');
     await pause(1000);
 
-    // ── Étape 4 : clic sur Générer
+    // ── Étape 4 : clic sur Générer — l'app scrolle automatiquement vers les résultats
     await page.getByRole('button', { name: /générer/i }).click();
-    await pause(600);
+    // Laisser le temps à l'app de scroller (auto-scroll déclenché dans handleSubmit)
+    await pause(1500);
 
-    // ── Étape 5 : attente fin du streaming
+    // ── Étape 5 : regarder le streaming se construire en direct (visible dans la vidéo)
+    await pause(5000); // streaming visible pendant 5s
+
+    // ── Étape 6 : attente fin du streaming
     const copyPostBtn = page.getByTestId('copy-post');
     await expect(copyPostBtn).toBeEnabled({ timeout: 90_000 });
-    await pause(800);
+    await pause(2000); // pause pour lire le post complet
 
-    // ── Étape 6 : scroll vers le post généré — le spectateur voit le résultat
+    // ── Étape 7 : vérifications cahier des charges
     const postRegion = page.getByRole('region', { name: /post linkedin généré/i });
     await expect(postRegion).not.toBeEmpty();
-    await postRegion.evaluate((el) => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    await pause(3000); // lecture du post
+    const postText = await postRegion.innerText();
+    expect(postText.trim().length).toBeLessThanOrEqual(1300);
 
-    // ── Étape 7 : scroll vers la note d'intention
+    // ── Étape 8 : scroll vers la note d'intention
     const noteRegion = page.getByRole('region', { name: /note d.intention|note éditoriale/i });
     await expect(noteRegion).not.toBeEmpty();
     await noteRegion.evaluate((el) => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     await pause(3000); // lecture de la note
 
-    // ── Vérifications cahier des charges ──
-    const postText = await postRegion.innerText();
-    expect(postText.trim().length).toBeLessThanOrEqual(1300);
-
-    await pause(1500);
+    await pause(1000);
   });
 
   // ── 7. Copier le post LinkedIn ────────────────────────────────────────────

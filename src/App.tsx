@@ -458,13 +458,11 @@ export default function App() {
       });
       setCopied(null);
 
-      // Auto-scroll to results on mobile
-      if (window.innerWidth < 1024) {
-        setTimeout(
-          () => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-          80,
-        );
-      }
+      // Auto-scroll to results on all screen sizes
+      setTimeout(
+        () => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        80,
+      );
 
       try {
         const response = await fetch(`${API_BASE}/linkedin-post/generate/stream`, {
