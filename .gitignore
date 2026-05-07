@@ -17,7 +17,8 @@ dist-ssr
 # Playwright
 playwright-report/
 test-results/
-demo.mp4
+# demo video at root (generated artifact) — public/demo.mp4 is tracked
+/demo.mp4
 
 # Editor directories and files
 .vscode/*

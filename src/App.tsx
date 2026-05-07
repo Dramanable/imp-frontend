@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, type FormEvent, type KeyboardEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { t } from './i18n';
 import type { Lang, FormState, StreamEvent } from './types';
 import './App.css';
@@ -608,6 +609,17 @@ export default function App() {
 
               {/* Health dot */}
               <HealthDot status={health} lang={lang} />
+
+              {/* Demo link */}
+              <Link
+                to="/demo"
+                className="hidden sm:flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
+                </svg>
+                {lang === 'fr' ? 'Démo' : 'Demo'}
+              </Link>
 
               {/* Language switcher */}
               <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg p-1">
